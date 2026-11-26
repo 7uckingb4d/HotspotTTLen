@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace HotspotTTL
 {
-    /// Bildirim alanındaki ikon ve ona tıklayınca açılan panel
+    /// The notification-area icon and the panel that opens when you click it
     sealed class TrayApp : ApplicationContext
     {
         readonly NotifyIcon tray;
@@ -27,15 +27,15 @@ namespace HotspotTTL
         {
             panel = new Panel(this);
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Paneli göster", null, (_, __) => ShowPanel());
-            menu.Items.Add("Aç / Kapat", null, (_, __) => Toggle());
+            menu.Items.Add("Show panel", null, (_, __) => ShowPanel());
+            menu.Items.Add("Turn On / Off", null, (_, __) => Toggle());
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Çıkış", null, (_, __) => Quit());
+            menu.Items.Add("Exit", null, (_, __) => Quit());
 
             tray = new NotifyIcon { Icon = iconOff, Text = "Hotspot TTL", ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowPanel(); };
 
-            // Mod açıkken: Wi-Fi değişince ya da IPv6 RA arayüz hop limit'ini 64'e çekince yeniden 65 yaz
+            // While on: rewrite 65 when Wi-Fi changes or an IPv6 RA pulls the interface hop limit down to 64
             reapplyTimer.Tick += async (_, __) => await Reapply();
             reapplyTimer.Start();
             NetworkChange.NetworkAddressChanged += (_, __) => lastNetworkChange = DateTime.Now;
@@ -93,12 +93,12 @@ namespace HotspotTTL
             await Refresh();
         }
 
-        /// Hotspot üzerinden iki adrese bağlanmayı dener
+        /// Tries to connect to two addresses over the hotspot
         public async void Test()
         {
             if (busy) return;
             busy = true;
-            SetMessage("Test ediliyor…");
+            SetMessage("Testing…");
             var result = await Task.Run(() =>
                 Probe("http://connectivitycheck.gstatic.com/generate_204") + "\n" +
                 Probe("https://www.google.com/"));
@@ -125,11 +125,11 @@ namespace HotspotTTL
             }
             catch (Exception e)
             {
-                return $"✗ {host}: {(e is WebException w && w.Status == WebExceptionStatus.Timeout ? "zaman aşımı" : e.Message)}";
+                return $"✗ {host}: {(e is WebException w && w.Status == WebExceptionStatus.Timeout ? "timed out" : e.Message)}";
             }
         }
 
-        /// Gömülü diagnose.ps1'i çalıştırır, raporu Masaüstü'ne yazar ve Gezgin'de gösterir
+        /// Runs the embedded diagnose.ps1, writes the report to the Desktop and shows it in Explorer
         public async void Diagnose()
         {
             if (diagnosing) return;
@@ -146,10 +146,10 @@ namespace HotspotTTL
             diagnosing = false;
             if (File.Exists(path))
             {
-                SetMessage("Rapor Masaüstü'ne kaydedildi");
+                SetMessage("Report saved to Desktop");
                 Process.Start("explorer.exe", $"/select,\"{path}\"");
             }
-            else SetMessage("Tanı başarısız", true);
+            else SetMessage("Diagnostics failed", true);
         }
 
         void SetMessage(string msg, bool error = false)
@@ -162,13 +162,13 @@ namespace HotspotTTL
         void Update()
         {
             tray.Icon = state.IsOn ? iconOn : iconOff;
-            tray.Text = state.IsOn ? "Hotspot TTL: açık (TTL 65)" : "Hotspot TTL: kapalı";
+            tray.Text = state.IsOn ? "Hotspot TTL: on (TTL 65)" : "Hotspot TTL: off";
             panel.Render();
         }
 
         public void Quit()
         {
-            // Ayarlar zaten kalıcı değil; uygulama kapanınca da açık bırakmıyoruz, çünkü yeniden yazan kimse kalmıyor
+            // The settings aren't persistent anyway; we also don't leave them on when the app closes, since nothing would be left to rewrite them
             if (state.IsOn) Ttl.Disable();
             tray.Visible = false;
             ExitThread();
@@ -181,7 +181,7 @@ namespace HotspotTTL
         }
     }
 
-    /// Görev çubuğunun yanında açılan küçük panel (macOS sürümündeki menü çubuğu paneline benzer)
+    /// Small panel that opens next to the taskbar (similar to the menu bar panel in the macOS version)
     sealed class Panel : Form
     {
         readonly TrayApp app;
@@ -222,7 +222,7 @@ namespace HotspotTTL
             var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Width = 290 };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 290));
 
-            // Başlık satırı
+            // Header row
             icon.SizeMode = PictureBoxSizeMode.Zoom;
             icon.Size = new Size(36, 36);
             icon.Margin = new Padding(0, 0, 10, 0);
@@ -240,7 +240,7 @@ namespace HotspotTTL
             header.Controls.Add(titles);
             root.Controls.Add(header);
 
-            // Aç / Kapat
+            // On / Off
             Style(toggle, filled: true);
             toggle.Font = new Font("Segoe UI Semibold", 11f);
             toggle.Height = 40;
@@ -249,7 +249,7 @@ namespace HotspotTTL
             toggle.Click += (_, __) => app.Toggle();
             root.Controls.Add(toggle);
 
-            // Değerler
+            // Values
             var values = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, BackColor = card,
                 Padding = new Padding(10, 8, 10, 8), Margin = new Padding(0, 0, 0, 12) };
             values.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
@@ -265,12 +265,12 @@ namespace HotspotTTL
             values.SetColumnSpan(ifaces, 2);
             root.Controls.Add(values);
 
-            // Test + Tanı
+            // Test + Diagnostics
             var actions = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8) };
             actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             Style(test);
-            test.Text = "Test Et";
+            test.Text = "Run Test";
             test.Click += (_, __) => app.Test();
             Style(diagnose);
             diagnose.Click += (_, __) => app.Diagnose();
@@ -287,15 +287,15 @@ namespace HotspotTTL
             message.Margin = new Padding(0, 0, 0, 8);
             root.Controls.Add(message);
 
-            // Alt satır
+            // Bottom row
             var footer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             Style(refresh, flat: true);
-            refresh.Text = "Yenile";
+            refresh.Text = "Refresh";
             refresh.Click += async (_, __) => await app.Refresh();
             Style(quit, flat: true);
-            quit.Text = "Çıkış";
+            quit.Text = "Quit";
             quit.Anchor = AnchorStyles.Right;
             quit.Click += (_, __) => app.Quit();
             footer.Controls.Add(refresh, 0, 0);
@@ -335,9 +335,9 @@ namespace HotspotTTL
             var s = app.State;
             bool on = s.IsOn;
             icon.Image = on ? imgOn : imgOff;
-            subtitle.Text = app.Busy ? "Uygulanıyor…" : on ? "Aktif: TTL 65" : "Kapalı: varsayılan";
+            subtitle.Text = app.Busy ? "Applying…" : on ? "Active: TTL 65" : "Off: default";
 
-            toggle.Text = on ? "Kapat" : "Aç";
+            toggle.Text = on ? "Turn Off" : "Turn On";
             toggle.BackColor = on ? red : green;
             toggle.FlatAppearance.MouseOverBackColor = ControlPaint.Light(toggle.BackColor, 0.15f);
             toggle.Enabled = !app.Busy;
@@ -345,16 +345,16 @@ namespace HotspotTTL
             Value(v4, s.V4);
             Value(v6, s.V6);
             var list = new System.Text.StringBuilder();
-            // 0: arayüz global değeri kullanıyor
+            // 0: the interface uses the global value
             foreach (var g in s.Ifaces.GroupBy(i => i.Alias))
                 list.Append(g.Key).Append(": ")
-                    .Append(string.Join(" · ", g.OrderBy(i => i.Family).Select(i => $"{i.Family} {(i.HopLimit == 0 ? "varsayılan" : i.HopLimit.ToString())}")))
+                    .Append(string.Join(" · ", g.OrderBy(i => i.Family).Select(i => $"{i.Family} {(i.HopLimit == 0 ? "default" : i.HopLimit.ToString())}")))
                     .Append('\n');
-            ifaces.Text = list.Length > 0 ? list.ToString().TrimEnd() : "Bağlı arayüz yok";
+            ifaces.Text = list.Length > 0 ? list.ToString().TrimEnd() : "No connected interface";
 
             test.Enabled = !app.Busy;
             diagnose.Enabled = !app.Diagnosing;
-            diagnose.Text = app.Diagnosing ? "Tanı sürüyor (~1 dk)…" : "Tanı Çalıştır";
+            diagnose.Text = app.Diagnosing ? "Diagnosing (~1 min)…" : "Run Diagnostics";
 
             message.Visible = app.Message != null;
             message.Text = app.Message ?? "";
@@ -377,7 +377,7 @@ namespace HotspotTTL
             Activate();
         }
 
-        /// Ekranın sağ altına, görev çubuğunun hemen üstüne yerleştir
+        /// Place at the bottom right of the screen, just above the taskbar
         void PlaceNearTray()
         {
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -386,7 +386,7 @@ namespace HotspotTTL
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            // Pencereyi kapatmak uygulamayı kapatmasın, bildirim alanında çalışmaya devam etsin
+            // Closing the window shouldn't quit the app; keep running in the notification area
             if (e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
@@ -398,7 +398,7 @@ namespace HotspotTTL
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Koyu temada başlık çubuğunu da koyu yap (Windows 10 20H1+ / 11)
+            // In dark theme, make the title bar dark too (Windows 10 20H1+ / 11)
             int v = dark ? 1 : 0;
             DwmSetWindowAttribute(Handle, 20, ref v, sizeof(int));
         }

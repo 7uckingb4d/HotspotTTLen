@@ -8,7 +8,7 @@ using System.Text;
 
 namespace HotspotTTL
 {
-    /// Bir ağ arayüzünün (IPv4 ya da IPv6 tarafı) anlık hop limit değeri
+    /// Current hop limit of a network interface (IPv4 or IPv6 side)
     sealed class Iface
     {
         public int Index;
@@ -17,7 +17,7 @@ namespace HotspotTTL
         public string Alias;
     }
 
-    /// Sistemdeki TTL / hop limit değerlerinin anlık görüntüsü
+    /// Snapshot of the system's TTL / hop limit values
     sealed class Snapshot
     {
         public int? V4;
@@ -27,7 +27,7 @@ namespace HotspotTTL
         public bool IsOn => V4 == Ttl.Spoofed && V6 == Ttl.Spoofed;
         public bool AllIfacesOn => Ifaces.All(i => i.HopLimit == Ttl.Spoofed);
 
-        /// Satır biçimi: "G IPv4 128" ve "I 12 IPv6 64 Wi-Fi"
+        /// Line format: "G IPv4 128" and "I 12 IPv6 64 Wi-Fi"
         public static Snapshot Parse(string text)
         {
             var s = new Snapshot();
@@ -57,14 +57,14 @@ namespace HotspotTTL
         }
     }
 
-    /// Windows'ta TTL'i değiştiren kısım.
+    /// The part that changes TTL on Windows.
     ///
-    /// Windows'ta bütün uygulamalar (Edge, Chrome, Store...) çekirdeğin TCP/IP yığınını kullanıyor,
-    /// macOS'taki gibi kullanıcı alanında paket üreten ayrı bir yığın yok. Bu yüzden iki ayar yetiyor:
-    ///  ① global varsayılan hop limit (IPv4 ve IPv6)
-    ///  ② her arayüzün "current hop limit" değeri. IPv6'da telefonun Router Advertisement'ı bunu 64'e
-    ///    çekebiliyor ve global ayarı ezebiliyor; mod açıkken ağ değişince yeniden yazılıyor.
-    /// Değişiklikler netsh "store=active" ile yapılıyor: kalıcı değil, yeniden başlatınca sıfırlanıyor.
+    /// On Windows all applications (Edge, Chrome, Store...) use the kernel's TCP/IP stack; unlike on macOS
+    /// there is no separate user-space stack that builds its own packets. So two settings are enough:
+    ///  ① the global default hop limit (IPv4 and IPv6)
+    ///  ② each interface's "current hop limit". On IPv6 the phone's Router Advertisement can reset this
+    ///    to 64 and override the global setting; while the mode is on, it is rewritten when the network changes.
+    /// Changes are made with netsh "store=active": they are not persistent and reset on reboot.
     static class Ttl
     {
         public const int Spoofed = 65;
@@ -73,7 +73,7 @@ namespace HotspotTTL
         static string BackupPath =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "HotspotTTL", "backup.txt");
 
-        // Özellik adları (DefaultHopLimit, CurrentHopLimit) Windows dilinden bağımsız; netsh çıktısı ise yerelleştirilmiş.
+        // Property names (DefaultHopLimit, CurrentHopLimit) are independent of the Windows language; netsh output is localized.
         const string ReadScript = @"
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -86,7 +86,7 @@ Get-NetIPInterface -ConnectionState Connected |
 
         public static Snapshot Read() => Snapshot.Parse(PowerShell(ReadScript));
 
-        /// Açık mı? Yedek dosyası varsa ve yeniden başlatma sonrası değerler sıfırlandıysa yedeği siler.
+        /// Is it on? If a backup file exists but the values were reset after a reboot, deletes the backup.
         public static Snapshot ReadAndCleanup()
         {
             var s = Read();
@@ -97,9 +97,9 @@ Get-NetIPInterface -ConnectionState Connected |
         public static string Enable()
         {
             var cur = Read();
-            if (cur.V4 == null) return "TTL değerleri okunamadı (PowerShell NetTCPIP modülü yok mu?)";
+            if (cur.V4 == null) return "Could not read TTL values (is the PowerShell NetTCPIP module missing?)";
 
-            // Kapatırken geri dönebilmek için ilk açılıştaki değerleri sakla
+            // Save the original values from the first activation so they can be restored when turning off
             if (!File.Exists(BackupPath) && !cur.IsOn)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(BackupPath));
@@ -115,7 +115,7 @@ Get-NetIPInterface -ConnectionState Connected |
             return Netsh(cmds);
         }
 
-        /// Mod açıkken ağ değiştiğinde (yeni Wi-Fi, IPv6 RA) 65 olmayan arayüzleri düzeltir.
+        /// While the mode is on, fixes interfaces that aren't 65 after a network change (new Wi-Fi, IPv6 RA).
         public static string Reapply()
         {
             if (!File.Exists(BackupPath)) return null;
@@ -138,9 +138,9 @@ Get-NetIPInterface -ConnectionState Connected |
             };
             foreach (var i in cur.Ifaces)
             {
-                // Açıkken bağlanılan arayüzlerin eski değeri bilinmiyor: global değeri kullanmaya dön
+                // The old value of interfaces connected while the mode was on is unknown: fall back to the global value
                 var old = backup.Ifaces.FirstOrDefault(b => b.Index == i.Index && b.Family == i.Family);
-                // 0 = arayüz global değeri kullanıyor (Windows varsayılanı)
+                // 0 = interface uses the global value (Windows default)
                 cmds.Add(SetIface(i, old != null && old.HopLimit != Spoofed ? old.HopLimit : 0));
             }
             var err = Netsh(cmds);
@@ -153,7 +153,7 @@ Get-NetIPInterface -ConnectionState Connected |
         static string SetIface(Iface i, int value) =>
             $"interface {i.Family.ToLowerInvariant()} set interface interface={i.Index} currenthoplimit={value} store=active";
 
-        /// netsh komutlarını sırayla çalıştırır, hata varsa ilkini döner.
+        /// Runs the netsh commands in order and returns the first error, if any.
         static string Netsh(IEnumerable<string> commands)
         {
             string firstError = null;
@@ -172,7 +172,7 @@ Get-NetIPInterface -ConnectionState Connected |
             return Run("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded).output;
         }
 
-        // netsh ve diğer konsol araçları OEM kod sayfasıyla (Türkçe Windows'ta 857) yazıyor
+        // netsh and other console tools write using the OEM code page (e.g. 857 on Turkish Windows, 437 on US English)
         static readonly Encoding Oem = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
 
         public static (int code, string output) Run(string file, string args, Encoding encoding = null)

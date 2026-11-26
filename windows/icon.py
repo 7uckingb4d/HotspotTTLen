@@ -1,4 +1,4 @@
-# icon.ico (açık, yeşil) ve icon-off.ico (kapalı, gri) üretir. Kullanım: python3 icon.py
+# Generates icon.ico (on, green) and icon-off.ico (off, gray). Usage: python3 icon.py
 from PIL import Image, ImageDraw
 
 def draw(color, slash):
@@ -10,8 +10,8 @@ def draw(color, slash):
     cx, cy = S // 2, 430
     for r, width in ((300, 70), (180, 70)):
         box = (cx - r, cy - r, cx + r, cy + r)
-        d.arc(box, 140, 220, fill=w, width=width)   # sol dalgalar
-        d.arc(box, -40, 40, fill=w, width=width)    # sağ dalgalar
+        d.arc(box, 140, 220, fill=w, width=width)   # left waves
+        d.arc(box, -40, 40, fill=w, width=width)    # right waves
     d.ellipse((cx - 70, cy - 70, cx + 70, cy + 70), fill=w)
     d.polygon([(cx - 35, cy + 40), (cx + 35, cy + 40), (cx + 120, S - 150), (cx - 120, S - 150)], fill=w)
     if slash:

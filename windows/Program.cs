@@ -10,7 +10,7 @@ namespace HotspotTTL
         [STAThread]
         static int Main(string[] args)
         {
-            // Komut satırı: HotspotTTL.exe --status | --on | --off
+            // Command line: HotspotTTL.exe --status | --on | --off
             if (args.Length > 0) return Cli(args[0]);
 
             using (var mutex = new Mutex(true, @"Global\HotspotTTL", out bool first))
@@ -33,13 +33,13 @@ namespace HotspotTTL
                 case "--off": err = Ttl.Disable(); break;
                 case "--status": break;
                 default:
-                    Console.WriteLine("Kullanım: HotspotTTL.exe [--status | --on | --off]");
+                    Console.WriteLine("Usage: HotspotTTL.exe [--status | --on | --off]");
                     return 2;
             }
-            if (err != null) Console.Error.WriteLine("HATA: " + err);
+            if (err != null) Console.Error.WriteLine("ERROR: " + err);
             var s = Ttl.Read();
             Console.WriteLine(s.Serialize().TrimEnd());
-            Console.WriteLine(s.IsOn ? "Durum: AÇIK" : "Durum: KAPALI");
+            Console.WriteLine(s.IsOn ? "Status: ON" : "Status: OFF");
             return err == null ? 0 : 1;
         }
 

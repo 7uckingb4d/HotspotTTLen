@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- .NET Framework 4.8: Windows 10/11'de hazır geliyor, ayrıca runtime kurmak gerekmiyor -->
+  <!-- .NET Framework 4.8: ships with Windows 10/11, so no separate runtime install is needed -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>

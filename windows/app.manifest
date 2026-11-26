@@ -4,7 +4,7 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- netsh ile TTL yazmak yönetici yetkisi istiyor: açılışta UAC penceresi çıkar -->
+        <!-- Writing TTL via netsh requires administrator rights: a UAC prompt appears at launch -->
         <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>
     </security>
